@@ -209,6 +209,8 @@ export default function EmptyState() {
               <SuggestedPrompts
                 datasourceId={draftExploreState.datasource}
                 project={project}
+                canRunMetricQueries={canRunMetricQueries}
+                canRunFactQueries={canRunFactQueries}
               />
 
               <Flex

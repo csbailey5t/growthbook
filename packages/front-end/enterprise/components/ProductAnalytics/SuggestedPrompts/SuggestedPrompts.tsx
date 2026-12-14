@@ -1,9 +1,11 @@
 import { Flex, Skeleton } from "@radix-ui/themes";
 import { useRouter } from "next/router";
+import type { ExplorationConfig } from "shared/validators";
 import Button from "@/ui/Button";
 import Text from "@/ui/Text";
 import Tooltip from "@/ui/Tooltip";
 import { getExplorerUrl } from "./explorerPaths";
+import { trackSuggestedPromptClicked } from "./tracking";
 import { useSuggestedPrompts } from "./useSuggestedPrompts";
 
 export const MAX_SUGGESTED_PROMPTS = 4;
@@ -26,18 +28,31 @@ const CONTAINER_PROPS = {
 /**
  * Up to four suggested questions for the selected Data Source. Each opens the
  * matching Explorer with the question's config filled in, so it works whether
- * or not AI is on. Renders nothing without a Data Source, on error, or when the
- * Data Source has no prompts.
+ * or not AI is on. Renders nothing without a Data Source, on error, when the
+ * Data Source has no prompts, or for a prompt whose Explorer the user can't run
+ * (the same checks as the "Explore manually" links).
  */
 export default function SuggestedPrompts({
   datasourceId,
   project,
+  canRunMetricQueries,
+  canRunFactQueries,
 }: {
   datasourceId: string;
   project: string;
+  canRunMetricQueries: boolean;
+  canRunFactQueries: boolean;
 }) {
   const router = useRouter();
-  const { status, prompts } = useSuggestedPrompts({ datasourceId, project });
+  const { status, prompts } = useSuggestedPrompts({
+    datasourceId,
+    project,
+    enabled: canRunMetricQueries || canRunFactQueries,
+  });
+  // The metric Explorer needs metric query rights; the others run against
+  // Fact Tables or the Data Source directly.
+  const canRun = (type: ExplorationConfig["type"]) =>
+    type === "metric" ? canRunMetricQueries : canRunFactQueries;
 
   if (status === "loading") {
     return (
@@ -51,6 +66,7 @@ export default function SuggestedPrompts({
   }
 
   const chips = prompts
+    .filter((prompt) => canRun(prompt.explorationConfig.type))
     .map((prompt) => ({
       prompt,
       url: getExplorerUrl(prompt.explorationConfig),
@@ -75,7 +91,7 @@ export default function SuggestedPrompts({
         wrap="wrap"
         gap="2"
       >
-        {chips.map(({ prompt, url }) => (
+        {chips.map(({ prompt, url }, position) => (
           <Tooltip
             key={prompt.id}
             content={prompt.reason}
@@ -87,6 +103,13 @@ export default function SuggestedPrompts({
               size="sm"
               wrap
               onClick={() => {
+                trackSuggestedPromptClicked({
+                  kind: prompt.kind,
+                  origin: prompt.origin,
+                  position,
+                  explorationType: prompt.explorationConfig.type,
+                  promptCount: chips.length,
+                });
                 router.push(url);
               }}
             >

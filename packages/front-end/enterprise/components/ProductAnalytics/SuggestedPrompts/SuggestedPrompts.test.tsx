@@ -10,6 +10,7 @@ import {
 } from "shared/validators";
 import sample from "shared/test/fixtures/suggested-prompt-set.sample.json";
 import useApi from "@/hooks/useApi";
+import track from "@/services/track";
 import { useAISettings } from "@/hooks/useOrgSettings";
 import { useDefinitions } from "@/services/DefinitionsContext";
 import { useUser } from "@/services/UserContext";
@@ -67,6 +68,8 @@ const promptSet = suggestedPromptSetValidator.parse(sample);
 const prompts = promptSet.prompts;
 
 const push = vi.fn();
+
+const canRunAll = { canRunMetricQueries: true, canRunFactQueries: true };
 
 function mockApi(result: {
   data?: GetSuggestedPromptsResponse;
@@ -131,7 +134,9 @@ describe("getExplorerUrl", () => {
 describe("SuggestedPrompts", () => {
   it("requests the prompts for the Data Source and project", () => {
     mockApi({ data: withPrompts(prompts) });
-    wrap(<SuggestedPrompts datasourceId="ds_a b" project="prj_1" />);
+    wrap(
+      <SuggestedPrompts datasourceId="ds_a b" project="prj_1" {...canRunAll} />,
+    );
 
     const { path, shouldRun } = lastRequest();
     expect(path).toBe(
@@ -142,7 +147,7 @@ describe("SuggestedPrompts", () => {
 
   it("shows the first 4 prompts in API order", () => {
     mockApi({ data: withPrompts(prompts) });
-    wrap(<SuggestedPrompts datasourceId="ds_1" project="" />);
+    wrap(<SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />);
 
     expect(prompts.length).toBeGreaterThan(4);
     expect(chipButtons().map((b) => b.textContent)).toEqual(
@@ -162,7 +167,7 @@ describe("SuggestedPrompts", () => {
       } as unknown as SuggestedPrompt["explorationConfig"],
     };
     mockApi({ data: withPrompts([population, ...prompts]) });
-    wrap(<SuggestedPrompts datasourceId="ds_1" project="" />);
+    wrap(<SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />);
 
     expect(screen.queryByText("A population question")).toBeNull();
     expect(chipButtons()).toHaveLength(4);
@@ -170,7 +175,7 @@ describe("SuggestedPrompts", () => {
 
   it("opens the Explorer with the prompt's config on click", async () => {
     mockApi({ data: withPrompts(prompts) });
-    wrap(<SuggestedPrompts datasourceId="ds_1" project="" />);
+    wrap(<SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />);
 
     const prompt = prompts[1];
     fireEvent.click(screen.getByRole("button", { name: prompt.text }));
@@ -182,11 +187,62 @@ describe("SuggestedPrompts", () => {
     expect(decodeExplorationConfigJson(encoded)).toEqual(
       prompt.explorationConfig,
     );
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("Suggested Prompt Clicked", {
+      kind: prompt.kind,
+      origin: prompt.origin,
+      position: 1,
+      explorationType: "fact_table",
+      promptCount: 4,
+    });
+  });
+
+  it("shows no chips and makes no request without query rights", () => {
+    mockApi({ data: withPrompts(prompts) });
+    const { container } = wrap(
+      <SuggestedPrompts
+        datasourceId="ds_1"
+        project=""
+        canRunMetricQueries={false}
+        canRunFactQueries={false}
+      />,
+    );
+
+    expect(lastRequest().shouldRun).toBe(false);
+    expect(chipButtons()).toHaveLength(0);
+    expect(container.textContent).toBe("");
+  });
+
+  it("hides only the prompts whose Explorer the user can't run", () => {
+    const metricPrompt = {
+      ...prompts[0],
+      id: "sp_metric",
+      text: "A metric question",
+      explorationConfig: {
+        ...prompts[0].explorationConfig,
+        type: "metric",
+      } as unknown as SuggestedPrompt["explorationConfig"],
+    };
+    mockApi({ data: withPrompts([metricPrompt, ...prompts]) });
+    wrap(
+      <SuggestedPrompts
+        datasourceId="ds_1"
+        project=""
+        canRunMetricQueries={false}
+        canRunFactQueries
+      />,
+    );
+
+    expect(lastRequest().shouldRun).toBe(true);
+    expect(screen.queryByText("A metric question")).toBeNull();
+    expect(chipButtons().map((b) => b.textContent)).toEqual(
+      prompts.slice(0, 4).map((p) => p.text),
+    );
   });
 
   it("shows the prompt's reason in a tooltip on focus", async () => {
     mockApi({ data: withPrompts(prompts) });
-    wrap(<SuggestedPrompts datasourceId="ds_1" project="" />);
+    wrap(<SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />);
 
     fireEvent.focus(screen.getByRole("button", { name: prompts[0].text }));
 
@@ -198,7 +254,7 @@ describe("SuggestedPrompts", () => {
   it("renders nothing when the set is null", () => {
     mockApi({ data: { status: 200, promptSet: null } });
     const { container } = wrap(
-      <SuggestedPrompts datasourceId="ds_1" project="" />,
+      <SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />,
     );
 
     expect(screen.queryByText("Try one of these")).toBeNull();
@@ -207,7 +263,7 @@ describe("SuggestedPrompts", () => {
 
   it("renders nothing when the set has no prompts", () => {
     mockApi({ data: withPrompts([]) });
-    wrap(<SuggestedPrompts datasourceId="ds_1" project="" />);
+    wrap(<SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />);
 
     expect(screen.queryByText("Try one of these")).toBeNull();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
@@ -216,7 +272,7 @@ describe("SuggestedPrompts", () => {
   it("shows a placeholder and no chips while loading", () => {
     mockApi({});
     const { container } = wrap(
-      <SuggestedPrompts datasourceId="ds_1" project="" />,
+      <SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />,
     );
 
     expect(screen.queryAllByRole("button")).toHaveLength(0);
@@ -227,7 +283,7 @@ describe("SuggestedPrompts", () => {
   it("renders nothing when the request fails", () => {
     mockApi({ error: new Error("Internal error") });
     const { container } = wrap(
-      <SuggestedPrompts datasourceId="ds_1" project="" />,
+      <SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />,
     );
 
     expect(screen.queryAllByRole("button")).toHaveLength(0);
@@ -236,7 +292,9 @@ describe("SuggestedPrompts", () => {
 
   it("skips the request and renders nothing without a Data Source", () => {
     mockApi({});
-    const { container } = wrap(<SuggestedPrompts datasourceId="" project="" />);
+    const { container } = wrap(
+      <SuggestedPrompts datasourceId="" project="" {...canRunAll} />,
+    );
 
     expect(lastRequest().shouldRun).toBe(false);
     expect(container.textContent).toBe("");
@@ -248,10 +306,12 @@ describe("EmptyState suggested prompts", () => {
     aiEnabled,
     datasources,
     selected,
+    canRunQueries = true,
   }: {
     aiEnabled: boolean;
     datasources: { id: string }[];
     selected: string;
+    canRunQueries?: boolean;
   }) {
     vi.mocked(useAISettings).mockReturnValue({
       aiEnabled,
@@ -259,8 +319,8 @@ describe("EmptyState suggested prompts", () => {
     vi.mocked(useUser).mockReturnValue({
       hasCommercialFeature: () => true,
       permissionsUtil: {
-        canRunMetricQueries: () => true,
-        canRunFactQueries: () => true,
+        canRunMetricQueries: () => canRunQueries,
+        canRunFactQueries: () => canRunQueries,
       },
     } as unknown as ReturnType<typeof useUser>);
     vi.mocked(useDefinitions).mockReturnValue({
@@ -299,6 +359,18 @@ describe("EmptyState suggested prompts", () => {
     setup({ aiEnabled: false, datasources: [], selected: "" });
 
     expect(screen.getByText("Connect a Data Source")).toBeInTheDocument();
+    expect(chipButtons()).toHaveLength(0);
+  });
+
+  it("shows no chips and makes no request without query rights", () => {
+    setup({
+      aiEnabled: false,
+      datasources: [{ id: "ds_1" }],
+      selected: "ds_1",
+      canRunQueries: false,
+    });
+
+    expect(lastRequest().shouldRun).toBe(false);
     expect(chipButtons()).toHaveLength(0);
   });
 
