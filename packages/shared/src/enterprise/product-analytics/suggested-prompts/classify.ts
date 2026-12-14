@@ -1,4 +1,5 @@
 import type { SchemaFormat } from "shared/types/datasource";
+import type { RowFilter } from "shared/types/fact-table";
 import { getSuggestedPromptPack, type SuggestedPromptPack } from "./packs";
 import type {
   SuggestedPromptColumnInput,
@@ -49,6 +50,14 @@ export type SuggestedPromptTableProfile = {
   noun: string;
   hasTopValues: boolean;
   eventColumn: SuggestedPromptColumnProfile | null;
+  /** The event column's top values that read as event names, not page paths. */
+  eventValues: string[];
+  /** True when the event column also holds page paths (e.g. a UNION of
+   *  events and page views into one `step` column). */
+  eventColumnIsMixed: boolean;
+  /** Restricts a mixed event column to events, e.g. `step_type = 'event'`.
+   *  Null when the column isn't mixed or no such column exists. */
+  eventOnlyFilter: RowFilter | null;
   pageColumn: SuggestedPromptColumnProfile | null;
   revenueColumn: SuggestedPromptColumnProfile | null;
   planColumn: SuggestedPromptColumnProfile | null;
@@ -107,6 +116,26 @@ const CANCELED_NAME = /^(canceled|cancelled|churned|ended)_(at|date|on)$/i;
 const SUBSCRIPTION_NAME = /subscri|mrr|plan/i;
 const USERS_NAME = /(^|[\s_])(users?|signups?|accounts?|customers?|members?)$/i;
 const ORDERS_NAME = /order|purchase|transaction|checkout|sale|payment/i;
+
+/** Page paths and URLs, which a mixed `step` column can hold next to events. */
+export function looksLikePagePath(value: string): boolean {
+  return /^\//.test(value) || /^https?:\/\//i.test(value);
+}
+
+// A sibling column such as `step_type` whose values tell events from pages.
+function findEventOnlyFilter(
+  eventColumn: SuggestedPromptColumnInput,
+  strings: SuggestedPromptColumnInput[],
+): RowFilter | null {
+  for (const c of strings) {
+    if (c === eventColumn || !/(type|kind)$/i.test(c.column)) continue;
+    const eventValue = getTopValues(c).find((v) => /^events?$/i.test(v));
+    if (eventValue) {
+      return { column: c.column, operator: "=", values: [eventValue] };
+    }
+  }
+  return null;
+}
 
 function getTopValues(column: SuggestedPromptColumnInput): string[] {
   return (column.topValueCounts ?? [])
@@ -228,6 +257,14 @@ export function classifySuggestedPromptFactTable(
   const eventColumn = eventInput
     ? profileColumn(eventInput, "event_name")
     : null;
+  const eventValues =
+    eventColumn?.topValues.filter((v) => !looksLikePagePath(v)) ?? [];
+  const eventColumnIsMixed =
+    !!eventColumn && eventValues.length < eventColumn.topValues.length;
+  const eventOnlyFilter =
+    eventInput && eventColumnIsMixed
+      ? findEventOnlyFilter(eventInput, strings)
+      : null;
   const pageColumn = pageInput ? profileColumn(pageInput, "page") : null;
   const revenueColumn = revenueInput
     ? profileColumn(revenueInput, "revenue")
@@ -291,6 +328,9 @@ export function classifySuggestedPromptFactTable(
     noun,
     hasTopValues: columns.some((c) => getTopValues(c).length > 0),
     eventColumn,
+    eventValues,
+    eventColumnIsMixed,
+    eventOnlyFilter,
     pageColumn,
     revenueColumn,
     planColumn,

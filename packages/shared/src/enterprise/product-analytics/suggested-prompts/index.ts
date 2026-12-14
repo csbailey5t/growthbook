@@ -128,6 +128,7 @@ export function buildSuggestedPromptCandidates(
     funnelsSupported: FUNNEL_SUPPORTED_DATASOURCE_TYPES.some(
       (t) => t === input.datasource.type,
     ),
+    hasDedicatedEventTable: false,
   };
 
   const profiles = new Map<string, SuggestedPromptTableProfile>();
@@ -140,6 +141,10 @@ export function buildSuggestedPromptCandidates(
       );
       if (profile) profiles.set(ft.id, profile);
     });
+
+  ctx.hasDedicatedEventTable = [...profiles.values()].some(
+    (p) => !p.eventColumnIsMixed && p.eventValues.length > 0,
+  );
 
   const metrics = [...input.factMetrics].sort((a, b) =>
     a.id.localeCompare(b.id),

@@ -22,6 +22,9 @@ export type SuggestedPromptTemplateContext = {
   datasourceId: string;
   /** Whether the data source's engine can run funnel explorations. */
   funnelsSupported: boolean;
+  /** Whether some Fact Table has an event column holding only event names.
+   *  Event templates then skip columns that mix events with page paths. */
+  hasDedicatedEventTable: boolean;
 };
 
 const LAST_30_DAYS: ExplorationDateRange = {
@@ -165,17 +168,23 @@ export function buildFactTableCandidates(
   });
 
   const eventCol = p.eventColumn;
-  const events = eventCol ? eventNoun(eventCol) : "events";
+  const mixed = p.eventColumnIsMixed;
+  const skipMixed = mixed && ctx.hasDedicatedEventTable;
+  // Only event names, never page paths, go into event wording and filters.
+  const eventValues = skipMixed ? [] : p.eventValues;
+  const mixedPenalty = mixed ? 10 : 0;
+  const events =
+    eventCol && !(mixed && p.eventOnlyFilter) ? eventNoun(eventCol) : "events";
 
   // Trends
-  const keyEvent = eventCol ? pickKeyEvent(eventCol.topValues) : null;
+  const keyEvent = pickKeyEvent(eventValues);
   if (eventCol && keyEvent) {
     add(
       "event_trend",
       "trend",
       keyEvent,
       `How many ${keyEvent} events happened each day in the last 30 days?`,
-      62,
+      62 - mixedPenalty,
       config(
         "line",
         [BY_DAY],
@@ -245,8 +254,14 @@ export function buildFactTableCandidates(
   }
 
   // Top-N breakdowns
-  if (eventCol) {
-    const few = eventCol.distinctCount !== null && eventCol.distinctCount < 10;
+  // A mixed column is ranked as events only when it can be filtered to them.
+  if (eventCol && (!skipMixed || p.eventOnlyFilter)) {
+    const distinct = mixed
+      ? p.eventOnlyFilter
+        ? eventValues.length
+        : null
+      : eventCol.distinctCount;
+    const few = distinct !== null && distinct < 10;
     add(
       "top_events",
       "top_n_breakdown",
@@ -254,11 +269,15 @@ export function buildFactTableCandidates(
       few
         ? `Which ${events} happened most often in the last 30 days?`
         : `Which 10 ${events} happened most often in the last 30 days?`,
-      60,
+      60 - mixedPenalty,
       config(
         "horizontalBar",
         [byColumn(eventCol.column, 10)],
-        [value("Count", "count")],
+        [
+          value("Count", "count", {
+            rowFilters: p.eventOnlyFilter ? [p.eventOnlyFilter] : [],
+          }),
+        ],
       ),
     );
   }
@@ -347,7 +366,7 @@ export function buildFactTableCandidates(
 
   // Funnel: two real top event names on this table, counted by one unit.
   if (eventCol && unit && ctx.funnelsSupported) {
-    const pair = pickFunnelPair(eventCol.topValues, p.pack?.funnelPairs ?? []);
+    const pair = pickFunnelPair(eventValues, p.pack?.funnelPairs ?? []);
     if (pair) {
       const [start, end] = pair;
       out.push({
@@ -356,7 +375,7 @@ export function buildFactTableCandidates(
         kind: "funnel",
         text: `Of users who did ${start}, how many also did ${end}?`,
         reason: factTableReason(ft.name),
-        score: 66 + boost,
+        score: 66 - mixedPenalty + boost,
         explorationConfig: {
           type: "funnel",
           datasource: ctx.datasourceId,
