@@ -97,6 +97,7 @@ export * from "./session-replay";
 export * from "./metric-group";
 export * from "./metrics";
 export * from "./product-analytics";
+export * from "./suggested-prompts";
 export * from "./ai-conversation";
 export * from "./organization";
 export * from "./oauth";

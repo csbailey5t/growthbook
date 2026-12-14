@@ -1,0 +1,293 @@
+{
+  "datasourceId": "ds_demo-datasource-project",
+  "project": "",
+  "generatedAt": "2026-12-13T00:00:00.000Z",
+  "generator": {
+    "type": "template",
+    "version": 1
+  },
+  "prompts": [
+    {
+      "id": "sp_page-views-daily",
+      "text": "How many page views did we get each day over the last 30 days?",
+      "reason": "Based on your Page Views fact table",
+      "kind": "trend",
+      "origin": "template",
+      "explorationConfig": {
+        "type": "fact_table",
+        "datasource": "ds_demo-datasource-project",
+        "chartType": "line",
+        "dimensions": [
+          {
+            "dimensionType": "date",
+            "column": "date",
+            "dateGranularity": "day"
+          }
+        ],
+        "dateRange": {
+          "predefined": "last30Days",
+          "lookbackValue": 30,
+          "lookbackUnit": "day",
+          "startDate": null,
+          "endDate": null
+        },
+        "dataset": {
+          "type": "fact_table",
+          "factTableId": "ftb_demo-page-views",
+          "values": [
+            {
+              "type": "fact_table",
+              "name": "Page views",
+              "valueType": "count",
+              "valueColumn": null,
+              "unit": null,
+              "rowFilters": []
+            }
+          ]
+        }
+      },
+      "configHash": null,
+      "sourceIds": {
+        "factTableIds": ["ftb_demo-page-views"],
+        "metricIds": []
+      },
+      "validationStatus": "not_validated",
+      "generatedAt": "2026-12-13T00:00:00.000Z"
+    },
+    {
+      "id": "sp_page-views-top-paths",
+      "text": "Which 10 pages got the most views in the last 30 days?",
+      "reason": "Based on your Page Views fact table",
+      "kind": "top_n_breakdown",
+      "origin": "template",
+      "explorationConfig": {
+        "type": "fact_table",
+        "datasource": "ds_demo-datasource-project",
+        "chartType": "horizontalBar",
+        "dimensions": [
+          {
+            "dimensionType": "dynamic",
+            "column": "path",
+            "maxValues": 10
+          }
+        ],
+        "dateRange": {
+          "predefined": "last30Days",
+          "lookbackValue": 30,
+          "lookbackUnit": "day",
+          "startDate": null,
+          "endDate": null
+        },
+        "dataset": {
+          "type": "fact_table",
+          "factTableId": "ftb_demo-page-views",
+          "values": [
+            {
+              "type": "fact_table",
+              "name": "Page views",
+              "valueType": "count",
+              "valueColumn": null,
+              "unit": null,
+              "rowFilters": []
+            }
+          ]
+        }
+      },
+      "configHash": null,
+      "sourceIds": {
+        "factTableIds": ["ftb_demo-page-views"],
+        "metricIds": []
+      },
+      "validationStatus": "not_validated",
+      "generatedAt": "2026-12-13T00:00:00.000Z"
+    },
+    {
+      "id": "sp_page-views-top-countries",
+      "text": "Which 10 countries had the most page views in the last 30 days?",
+      "reason": "Based on your Page Views fact table",
+      "kind": "top_n_breakdown",
+      "origin": "template",
+      "explorationConfig": {
+        "type": "fact_table",
+        "datasource": "ds_demo-datasource-project",
+        "chartType": "horizontalBar",
+        "dimensions": [
+          {
+            "dimensionType": "dynamic",
+            "column": "country",
+            "maxValues": 10
+          }
+        ],
+        "dateRange": {
+          "predefined": "last30Days",
+          "lookbackValue": 30,
+          "lookbackUnit": "day",
+          "startDate": null,
+          "endDate": null
+        },
+        "dataset": {
+          "type": "fact_table",
+          "factTableId": "ftb_demo-page-views",
+          "values": [
+            {
+              "type": "fact_table",
+              "name": "Page views",
+              "valueType": "count",
+              "valueColumn": null,
+              "unit": null,
+              "rowFilters": []
+            }
+          ]
+        }
+      },
+      "configHash": null,
+      "sourceIds": {
+        "factTableIds": ["ftb_demo-page-views"],
+        "metricIds": []
+      },
+      "validationStatus": "not_validated",
+      "generatedAt": "2026-12-13T00:00:00.000Z"
+    },
+    {
+      "id": "sp_purchases-daily-revenue",
+      "text": "What was our daily revenue over the last 30 days?",
+      "reason": "Based on your Purchases fact table",
+      "kind": "trend",
+      "origin": "template",
+      "explorationConfig": {
+        "type": "fact_table",
+        "datasource": "ds_demo-datasource-project",
+        "chartType": "line",
+        "dimensions": [
+          {
+            "dimensionType": "date",
+            "column": "date",
+            "dateGranularity": "day"
+          }
+        ],
+        "dateRange": {
+          "predefined": "last30Days",
+          "lookbackValue": 30,
+          "lookbackUnit": "day",
+          "startDate": null,
+          "endDate": null
+        },
+        "dataset": {
+          "type": "fact_table",
+          "factTableId": "ftb_demo-purchases",
+          "values": [
+            {
+              "type": "fact_table",
+              "name": "Revenue",
+              "valueType": "sum",
+              "valueColumn": "value",
+              "unit": null,
+              "rowFilters": []
+            }
+          ]
+        }
+      },
+      "configHash": null,
+      "sourceIds": {
+        "factTableIds": ["ftb_demo-purchases"],
+        "metricIds": []
+      },
+      "validationStatus": "not_validated",
+      "generatedAt": "2026-12-13T00:00:00.000Z"
+    },
+    {
+      "id": "sp_purchases-revenue-by-browser",
+      "text": "Which browsers brought in the most revenue in the last 30 days?",
+      "reason": "Based on your Purchases fact table",
+      "kind": "top_n_breakdown",
+      "origin": "template",
+      "explorationConfig": {
+        "type": "fact_table",
+        "datasource": "ds_demo-datasource-project",
+        "chartType": "bar",
+        "dimensions": [
+          {
+            "dimensionType": "dynamic",
+            "column": "browser",
+            "maxValues": 10
+          }
+        ],
+        "dateRange": {
+          "predefined": "last30Days",
+          "lookbackValue": 30,
+          "lookbackUnit": "day",
+          "startDate": null,
+          "endDate": null
+        },
+        "dataset": {
+          "type": "fact_table",
+          "factTableId": "ftb_demo-purchases",
+          "values": [
+            {
+              "type": "fact_table",
+              "name": "Revenue",
+              "valueType": "sum",
+              "valueColumn": "value",
+              "unit": null,
+              "rowFilters": []
+            }
+          ]
+        }
+      },
+      "configHash": null,
+      "sourceIds": {
+        "factTableIds": ["ftb_demo-purchases"],
+        "metricIds": []
+      },
+      "validationStatus": "not_validated",
+      "generatedAt": "2026-12-13T00:00:00.000Z"
+    },
+    {
+      "id": "sp_purchases-daily-buyers",
+      "text": "How many unique users made a purchase each day over the last 30 days?",
+      "reason": "Based on your Purchases fact table",
+      "kind": "trend",
+      "origin": "template",
+      "explorationConfig": {
+        "type": "fact_table",
+        "datasource": "ds_demo-datasource-project",
+        "chartType": "line",
+        "dimensions": [
+          {
+            "dimensionType": "date",
+            "column": "date",
+            "dateGranularity": "day"
+          }
+        ],
+        "dateRange": {
+          "predefined": "last30Days",
+          "lookbackValue": 30,
+          "lookbackUnit": "day",
+          "startDate": null,
+          "endDate": null
+        },
+        "dataset": {
+          "type": "fact_table",
+          "factTableId": "ftb_demo-purchases",
+          "values": [
+            {
+              "type": "fact_table",
+              "name": "Buyers",
+              "valueType": "unit_count",
+              "valueColumn": null,
+              "unit": "user_id",
+              "rowFilters": []
+            }
+          ]
+        }
+      },
+      "configHash": null,
+      "sourceIds": {
+        "factTableIds": ["ftb_demo-purchases"],
+        "metricIds": []
+      },
+      "validationStatus": "not_validated",
+      "generatedAt": "2026-12-13T00:00:00.000Z"
+    }
+  ]
+}
