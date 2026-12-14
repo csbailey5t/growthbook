@@ -5,11 +5,13 @@ import {
   internalExplorationConfigValidator,
   aiChatFeedbackRatingValidator,
   aiChatMentionValidator,
+  getSuggestedPromptsQueryValidator,
 } from "shared/validators";
 import { aiModelValidator } from "back-end/src/routers/ai/ai.validators";
 import { wrapController } from "back-end/src/routers/wrapController";
 import { validateRequestMiddleware } from "back-end/src/routers/utils/validateRequestMiddleware";
 import * as rawProductAnalyticsController from "./product-analytics.controller";
+import * as rawSuggestedPromptsController from "./suggested-prompts.controller";
 
 const router = express.Router();
 
@@ -97,6 +99,18 @@ router.delete(
     params: z.object({ conversationId: z.string().min(1) }).strict(),
   }),
   productAnalyticsController.deleteChat,
+);
+
+// Suggested prompts: template prompts for a data source and project, built on
+// request in Phase 0.
+const suggestedPromptsController = wrapController(
+  rawSuggestedPromptsController,
+);
+
+router.get(
+  "/suggested-prompts",
+  validateRequestMiddleware({ query: getSuggestedPromptsQueryValidator }),
+  suggestedPromptsController.getSuggestedPrompts,
 );
 
 export { router as productAnalyticsRouter };
