@@ -1,11 +1,11 @@
 import { Flex, Skeleton } from "@radix-ui/themes";
 import { useRouter } from "next/router";
 import type { ExplorationConfig } from "shared/validators";
+import track from "@/services/track";
 import Button from "@/ui/Button";
 import Text from "@/ui/Text";
 import Tooltip from "@/ui/Tooltip";
 import { getExplorerUrl } from "./explorerPaths";
-import { trackSuggestedPromptClicked } from "./tracking";
 import { useSuggestedPrompts } from "./useSuggestedPrompts";
 
 export const MAX_SUGGESTED_PROMPTS = 4;
@@ -103,7 +103,7 @@ export default function SuggestedPrompts({
               size="sm"
               wrap
               onClick={() => {
-                trackSuggestedPromptClicked({
+                track("Suggested Prompt Clicked", {
                   kind: prompt.kind,
                   origin: prompt.origin,
                   position,

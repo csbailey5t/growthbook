@@ -788,6 +788,13 @@ export type AppEvents = {
     source: string;
     userIdType: string;
   };
+  "Suggested Prompt Clicked": {
+    kind: string;
+    origin: string;
+    position: number;
+    explorationType: string;
+    promptCount: number;
+  };
   "Switch to legacy experiment flow": NoProps;
   "Team Member Invited": {
     emailSent: boolean;
