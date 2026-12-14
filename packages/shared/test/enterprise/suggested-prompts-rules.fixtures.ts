@@ -17,6 +17,16 @@ function topValues(values: string[]): ColumnInterface["topValueCounts"] {
   }));
 }
 
+// Columns seeded with only the legacy `topValues` list read back with no counts.
+function legacyTopValues(values: string[]): ColumnInterface["topValueCounts"] {
+  return values.map((value) => ({ value }));
+}
+
+function mixedSteps(events: string[]): string[] {
+  const pages = ["/checkout", "/", "/pricing", "/cart"];
+  return events.flatMap((event, i) => [pages[i], event]);
+}
+
 function columns(spec: Record<string, ColumnSpec>): ColumnInterface[] {
   return Object.entries(spec).map(([column, c]) => ({
     dateCreated: new Date("2026-01-01"),
@@ -198,8 +208,20 @@ function gbsynthTables(v: string): FactTableInterface[] {
         user_id: { datatype: "string" },
         anonymous_id: { datatype: "string" },
         timestamp: { datatype: "date" },
-        step: { datatype: "string", alwaysInlineFilter: true },
-        step_type: { datatype: "string" },
+        // Events and page views UNIONed into one column, as gbsynth seeds it.
+        step: {
+          datatype: "string",
+          alwaysInlineFilter: true,
+          topValueCounts: withValues
+            ? legacyTopValues(mixedSteps(GBSYNTH_EVENTS[v]))
+            : undefined,
+        },
+        step_type: {
+          datatype: "string",
+          topValueCounts: withValues
+            ? legacyTopValues(["event", "page"])
+            : undefined,
+        },
         country: shared.country,
         browser: shared.browser,
         user_role: shared.user_role,
@@ -496,6 +518,24 @@ export const AMPLITUDE = fixture(
   ],
 );
 
+// A mixed activity table on its own, with and without a step_type column.
+export function mixedActivityOnly(withStepType: boolean): Fixture {
+  const activity = gbsynthTables("ecom")[3];
+  return fixture(GBSYNTH.input.datasource, [
+    withStepType
+      ? activity
+      : {
+          ...activity,
+          columns: activity.columns.filter((c) => c.column !== "step_type"),
+        },
+  ]);
+}
+
+export function gbsynthEventsAndActivity(vertical: string): Fixture {
+  const [events, , , activity] = gbsynthTables(vertical);
+  return fixture(GBSYNTH.input.datasource, [events, activity]);
+}
+
 export const EMPTY = fixture({ id: "ds_empty", type: "postgres" }, []);
 
 export const ALL_FIXTURES: Record<string, Fixture> = {
@@ -508,4 +548,6 @@ export const ALL_FIXTURES: Record<string, Fixture> = {
   rudderstack: RUDDERSTACK,
   gbsynthSaasOnly: gbsynthVertical("saas"),
   gbsynthB2bOnly: gbsynthVertical("b2b"),
+  mixedActivityOnly: mixedActivityOnly(true),
+  mixedActivityWithoutStepType: mixedActivityOnly(false),
 };

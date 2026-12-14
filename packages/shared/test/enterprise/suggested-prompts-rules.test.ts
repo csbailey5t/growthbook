@@ -33,7 +33,9 @@ import {
   RUDDERSTACK,
   SUBSCRIPTIONS,
   factMetric,
+  gbsynthEventsAndActivity,
   gbsynthVertical,
+  mixedActivityOnly,
   type Fixture,
 } from "./suggested-prompts-rules.fixtures";
 
@@ -524,6 +526,79 @@ describe("suggested prompt rules engine", () => {
       expect(dims).not.toEqual(
         expect.arrayContaining(["url", "title", "referrer", "search"]),
       );
+    });
+  });
+
+  describe("a step column mixing events and page paths", () => {
+    const eventTexts = (cs: ScoredCandidate[]) =>
+      cs.filter((c) =>
+        ["event_trend", "event_funnel", "top_events"].includes(c.templateId),
+      );
+    const stepValues = (cs: ScoredCandidate[]) =>
+      cs
+        .flatMap(rowFilters)
+        .filter((f) => f.column === "step")
+        .flatMap((f) => f.values ?? []);
+
+    it("never words or filters a page path as an event", () => {
+      for (const f of [
+        GBSYNTH,
+        mixedActivityOnly(true),
+        mixedActivityOnly(false),
+        gbsynthEventsAndActivity("ecom"),
+      ]) {
+        const all = candidates(f);
+        for (const c of all) expect(c.text).not.toMatch(/(^|\s)\//);
+        expect(stepValues(all).some((v) => v.startsWith("/"))).toBe(false);
+      }
+    });
+
+    it("uses only event names when the mixed table is the only source", () => {
+      const all = candidates(mixedActivityOnly(true));
+      expect(all.find((c) => c.templateId === "event_trend")?.text).toBe(
+        "How many checkout_started events happened each day in the last 30 days?",
+      );
+      const funnel = all.find((c) => c.kind === "funnel");
+      expect(funnel?.text).toBe(
+        "Of users who did product_viewed, how many also did purchased?",
+      );
+    });
+
+    it("restricts the top events to step_type = event", () => {
+      const top = candidates(mixedActivityOnly(true)).find(
+        (c) => c.templateId === "top_events",
+      );
+      expect(top?.text).toBe(
+        "Which events happened most often in the last 30 days?",
+      );
+      expect(rowFilters(top as ScoredCandidate)).toEqual([
+        { column: "step_type", operator: "=", values: ["event"] },
+      ]);
+    });
+
+    it("calls them steps when it can't filter to events", () => {
+      const top = candidates(mixedActivityOnly(false)).find(
+        (c) => c.templateId === "top_events",
+      );
+      expect(top?.text).toBe(
+        "Which 10 steps happened most often in the last 30 days?",
+      );
+      expect(rowFilters(top as ScoredCandidate)).toEqual([]);
+    });
+
+    it("takes event templates from the dedicated events table", () => {
+      const all = candidates(gbsynthEventsAndActivity("ecom"));
+      const fromActivity = eventTexts(all).filter((c) =>
+        c.sourceIds.factTableIds.includes("ftb_ecom_activity"),
+      );
+      expect(fromActivity.filter((c) => c.templateId !== "top_events")).toEqual(
+        [],
+      );
+      expect(
+        eventTexts(all).some((c) =>
+          c.sourceIds.factTableIds.includes("ftb_ecom_events"),
+        ),
+      ).toBe(true);
     });
   });
 
