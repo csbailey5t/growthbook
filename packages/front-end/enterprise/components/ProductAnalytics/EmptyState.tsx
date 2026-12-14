@@ -29,6 +29,7 @@ import ChatComposer, {
 import { useMetricMentionItems } from "@/enterprise/components/AIChat/Composer/useMetricMentionItems";
 import { PA_AI_CHAT_INITIAL_MESSAGE_KEY } from "./util";
 import DataSourceDropdown from "./MainSection/Toolbar/DataSourceDropdown";
+import SuggestedPrompts from "./SuggestedPrompts/SuggestedPrompts";
 
 export default function EmptyState() {
   const router = useRouter();
@@ -204,6 +205,11 @@ export default function EmptyState() {
                   mentionItemsReady={mentionItemsReady}
                 />
               </Box>
+
+              <SuggestedPrompts
+                datasourceId={draftExploreState.datasource}
+                project={project}
+              />
 
               <Flex
                 align="start"
