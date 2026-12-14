@@ -16,6 +16,7 @@ export * from "./product-analytics/journey-sql";
 export * from "./product-analytics/column-dependencies";
 export * from "./product-analytics/comparison";
 export * from "./product-analytics/utils";
+export * from "./product-analytics/suggested-prompts";
 export * from "../validators/revisions";
 export * from "./validators/decision-criteria";
 export * from "./validators/dimension-findings";
