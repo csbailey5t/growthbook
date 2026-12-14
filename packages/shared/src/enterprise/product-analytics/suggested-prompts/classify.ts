@@ -152,6 +152,22 @@ function findByNames(
   return undefined;
 }
 
+// The first identifier type the table can actually select. RudderStack's
+// tracks table, for one, lists user_id but has no user_id column.
+function getUnit(
+  factTable: SuggestedPromptFactTableInput,
+  columns: SuggestedPromptColumnInput[],
+): string | null {
+  const names = new Set(columns.map((c) => c.column));
+  return (
+    factTable.userIdTypes.find(
+      (t) => names.has(t) || !!factTable.userIdColumns?.[t],
+    ) ??
+    factTable.userIdTypes[0] ??
+    null
+  );
+}
+
 /**
  * Tags each column with a role and the table with a shape, from tableType when
  * set and otherwise from column names, types, number formats and top values.
@@ -271,7 +287,7 @@ export function classifySuggestedPromptFactTable(
     factTable,
     pack,
     shape,
-    unit: factTable.userIdTypes[0] ?? null,
+    unit: getUnit(factTable, columns),
     noun,
     hasTopValues: columns.some((c) => getTopValues(c).length > 0),
     eventColumn,

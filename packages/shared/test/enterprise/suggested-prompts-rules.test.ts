@@ -30,8 +30,10 @@ import {
   GBSYNTH,
   SAMPLE_DATA,
   SEGMENT,
+  RUDDERSTACK,
   SUBSCRIPTIONS,
   factMetric,
+  gbsynthVertical,
   type Fixture,
 } from "./suggested-prompts-rules.fixtures";
 
@@ -157,6 +159,10 @@ describe("suggested prompt rules engine", () => {
         if (c.kind === "trend" || c.kind === "metric_trend") {
           expect(chartType).toBe("line");
           expect(hasDate).toBe(true);
+        }
+        if (c.kind === "share_by_dimension" && hasDate) {
+          expect(chartType).toBe("area");
+          expect(dimensions[0].dimensionType).toBe("date");
         }
         if (c.kind === "top_n_breakdown") {
           expect(["bar", "horizontalBar"]).toContain(chartType);
@@ -324,12 +330,18 @@ describe("suggested prompt rules engine", () => {
       ).toBe(false);
     });
 
-    it("skips funnels and event filters for tables without top values", () => {
-      const b2b = all.filter((c) =>
-        c.sourceIds.factTableIds.some((id) => id.startsWith("ftb_b2b")),
-      );
+    it("skips funnels and event filters for a vertical without top values", () => {
+      const b2b = candidates(gbsynthVertical("b2b"));
+      expect(b2b.length).toBeGreaterThanOrEqual(10);
       expect(b2b.some((c) => c.kind === "funnel")).toBe(false);
       expect(b2b.flatMap(rowFilters)).toEqual([]);
+    });
+
+    it("builds a full set from one vertical with top values", () => {
+      const saas = candidates(gbsynthVertical("saas"));
+      expect(saas.length).toBeGreaterThanOrEqual(10);
+      expect(saas.some((c) => c.kind === "funnel")).toBe(true);
+      expect(prompts(gbsynthVertical("saas"))).toHaveLength(6);
     });
   });
 
@@ -511,6 +523,24 @@ describe("suggested prompt rules engine", () => {
       )?.dimensions.map((d) => d.column);
       expect(dims).not.toEqual(
         expect.arrayContaining(["url", "title", "referrer", "search"]),
+      );
+    });
+  });
+
+  describe("RudderStack", () => {
+    it("counts by an identifier type the table selects", () => {
+      const all = candidates(RUDDERSTACK);
+      const units = all.flatMap((c) => {
+        const dataset = c.explorationConfig.dataset;
+        if (dataset.type === "funnel") return [dataset.unit];
+        if (dataset.type === "fact_table")
+          return dataset.values.map((v) => v.unit).filter(Boolean);
+        return [];
+      });
+      expect(units.length).toBeGreaterThan(0);
+      expect(new Set(units)).toEqual(new Set(["anonymous_id"]));
+      expect(all.find((c) => c.kind === "funnel")?.text).toBe(
+        "Of users who did Signed Up, how many also did Order Completed?",
       );
     });
   });

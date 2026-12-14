@@ -46,6 +46,7 @@ export type SuggestedPromptFactTableInput = Pick<
       | "eventName"
       | "tableType"
       | "timestampColumn"
+      | "userIdColumns"
       | "archived"
     >
   > & {

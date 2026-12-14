@@ -438,6 +438,42 @@ export const SEGMENT = fixture(
   ],
 );
 
+// RudderStack's tracks table lists user_id as an identifier type but doesn't
+// select it.
+export const RUDDERSTACK = fixture(
+  { id: "ds_rudder", type: "redshift", schemaFormat: "rudderstack" },
+  [
+    factTable({
+      id: "ftb_rudderstack_tracks",
+      name: "Rudderstack Tracks",
+      datasource: "ds_rudder",
+      userIdTypes: ["user_id", "anonymous_id"],
+      columns: columns({
+        timestamp: { datatype: "date" },
+        anonymous_id: { datatype: "string" },
+        event: {
+          datatype: "string",
+          alwaysInlineFilter: true,
+          topValueCounts: topValues([
+            "Page Loaded",
+            "Signed Up",
+            "Order Completed",
+          ]),
+        },
+        source: {
+          datatype: "string",
+          topValueCounts: topValues(["google", "bing", "newsletter"]),
+        },
+        medium: { datatype: "string" },
+      }),
+    }),
+  ],
+);
+
+export function gbsynthVertical(vertical: string): Fixture {
+  return fixture(GBSYNTH.input.datasource, gbsynthTables(vertical));
+}
+
 export const AMPLITUDE = fixture(
   { id: "ds_amp", type: "snowflake", schemaFormat: "amplitude" },
   [
@@ -469,4 +505,7 @@ export const ALL_FIXTURES: Record<string, Fixture> = {
   ga4: GA4,
   segment: SEGMENT,
   amplitude: AMPLITUDE,
+  rudderstack: RUDDERSTACK,
+  gbsynthSaasOnly: gbsynthVertical("saas"),
+  gbsynthB2bOnly: gbsynthVertical("b2b"),
 };

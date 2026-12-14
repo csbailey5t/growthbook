@@ -290,8 +290,12 @@ export function buildFactTableCandidates(
   }
 
   p.dimensions
-    // Subscriptions get their own plan templates below.
-    .filter((d) => p.shape !== "subscriptions" || d !== p.planColumn)
+    // Subscriptions get their own plan and cancellation templates below.
+    .filter(
+      (d) =>
+        p.shape !== "subscriptions" ||
+        (d !== p.planColumn && d !== p.statusColumn),
+    )
     .slice(0, 2)
     .forEach((d, i) => {
       const plural = pluralize(d.label);
@@ -420,21 +424,23 @@ export function buildFactTableCandidates(
     );
     if (shareBy) {
       const countUsers = isEvents && !!unit;
-      const subject = countUsers
-        ? "daily active users"
+      const text = countUsers
+        ? `How are daily active users split by ${shareBy.label}?`
         : isWeb
-          ? "daily page views"
+          ? `How are daily page views split by ${shareBy.label}?`
           : p.shape === "users"
-            ? `new ${p.noun} each day`
-            : `daily ${p.noun}`;
+            ? `How are new ${p.noun} split by ${shareBy.label} each day?`
+            : `How are daily ${p.noun} split by ${shareBy.label}?`;
       add(
         "share_by_dimension",
         "share_by_dimension",
         shareBy.column,
-        `How are ${subject} split by ${shareBy.label}?`,
+        text,
         46 + Math.round(shareBy.dimensionScore / 2),
+        // Stacked area, not stacked bars: bar charts sort the x axis by total,
+        // which would put the days out of order.
         config(
-          "stackedBar",
+          "area",
           [BY_DAY, byColumn(shareBy.column, 5)],
           [
             countUsers
