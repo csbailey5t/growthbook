@@ -1,14 +1,22 @@
+import { existsSync } from "fs";
+import { dirname, resolve } from "path";
+import { fileURLToPath } from "url";
 import { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRouter } from "next/router";
-import { decodeExplorationConfigJson } from "shared/enterprise";
 import {
+  buildTemplatePrompts,
+  decodeExplorationConfigJson,
+} from "shared/enterprise";
+import {
+  explorationConfigValidator,
   ExplorationConfig,
   GetSuggestedPromptsResponse,
   SuggestedPrompt,
   suggestedPromptSetValidator,
 } from "shared/validators";
 import sample from "shared/test/fixtures/suggested-prompt-set.sample.json";
+import { ALL_FIXTURES } from "shared/test/enterprise/suggested-prompts-rules.fixtures";
 import useApi from "@/hooks/useApi";
 import track from "@/services/track";
 import { useAISettings } from "@/hooks/useOrgSettings";
@@ -18,7 +26,8 @@ import { useExplorerContext } from "@/enterprise/components/ProductAnalytics/Exp
 import EmptyState from "@/enterprise/components/ProductAnalytics/EmptyState";
 import { RadixTheme } from "@/services/RadixTheme";
 import { TooltipProvider } from "@/ui/Tooltip";
-import SuggestedPrompts from "./SuggestedPrompts";
+import { EXPLORER_AUTO_RUN_QUERY } from "@/enterprise/components/ProductAnalytics/journeyFunnel";
+import SuggestedPrompts, { MAX_SUGGESTED_PROMPTS } from "./SuggestedPrompts";
 import { getExplorerUrl } from "./explorerPaths";
 
 vi.mock("next/router", () => ({ useRouter: vi.fn() }));
@@ -70,6 +79,25 @@ const prompts = promptSet.prompts;
 const push = vi.fn();
 
 const canRunAll = { canRunMetricQueries: true, canRunFactQueries: true };
+
+const NOW = new Date("2026-12-13T00:00:00.000Z");
+
+function rulesEnginePrompts(): SuggestedPrompt[] {
+  return Object.values(ALL_FIXTURES).flatMap((f) =>
+    buildTemplatePrompts(f.input, { now: NOW }),
+  );
+}
+
+function parseUrl(url: string | null): URL {
+  if (url === null) throw new Error("Expected an Explorer URL");
+  return new URL(url, "http://localhost");
+}
+
+// The Next.js page file that serves an Explorer path.
+function explorerPageFile(pathname: string): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  return resolve(here, "../../../../pages", `.${pathname}.tsx`);
+}
 
 function mockApi(result: {
   data?: GetSuggestedPromptsResponse;
@@ -128,6 +156,69 @@ describe("getExplorerUrl", () => {
       /^\/product-analytics\/explore\/data-source\?config=/,
     );
     expect(getExplorerUrl(asType("population"))).toBeNull();
+  });
+
+  it("adds the auto-run param to funnel URLs only", () => {
+    const funnel = rulesEnginePrompts().find(
+      (p) => p.explorationConfig.type === "funnel",
+    );
+    if (!funnel) throw new Error("No fixture yields a funnel prompt");
+
+    const funnelUrl = parseUrl(getExplorerUrl(funnel.explorationConfig));
+    expect(funnelUrl.pathname).toBe("/product-analytics/explore/funnel");
+    expect(funnelUrl.searchParams.get(EXPLORER_AUTO_RUN_QUERY)).toBe("1");
+    expect(
+      decodeExplorationConfigJson(funnelUrl.searchParams.get("config") ?? ""),
+    ).toEqual(funnel.explorationConfig);
+
+    const factTableUrl = parseUrl(getExplorerUrl(prompts[0].explorationConfig));
+    expect(factTableUrl.searchParams.has(EXPLORER_AUTO_RUN_QUERY)).toBe(false);
+  });
+});
+
+describe("SuggestedPrompts with rules-engine output", () => {
+  it("gives every chip a real Explorer page and a strict, decodable config", async () => {
+    const seenTypes = new Set<string>();
+
+    for (const [name, fixture] of Object.entries(ALL_FIXTURES)) {
+      const built = buildTemplatePrompts(fixture.input, { now: NOW });
+      if (!built.length) continue;
+      mockApi({ data: withPrompts(built) });
+      push.mockClear();
+      const { unmount } = wrap(
+        <SuggestedPrompts datasourceId="ds_1" project="" {...canRunAll} />,
+      );
+
+      const buttons = screen
+        .queryAllByRole("button")
+        .filter((b) => built.some((p) => p.text === b.textContent));
+      expect(buttons.length, name).toBe(
+        Math.min(MAX_SUGGESTED_PROMPTS, built.length),
+      );
+
+      for (const [i, button] of buttons.entries()) {
+        fireEvent.click(button);
+        await waitFor(() => expect(push).toHaveBeenCalledTimes(i + 1));
+        const prompt = built.find((p) => p.text === button.textContent)!;
+        const url = parseUrl(push.mock.calls[i][0]);
+
+        expect(existsSync(explorerPageFile(url.pathname)), url.pathname).toBe(
+          true,
+        );
+        const decoded = explorationConfigValidator.parse(
+          decodeExplorationConfigJson(url.searchParams.get("config") ?? ""),
+        );
+        expect(decoded).toEqual(prompt.explorationConfig);
+        expect(url.searchParams.get(EXPLORER_AUTO_RUN_QUERY)).toBe(
+          decoded.type === "funnel" ? "1" : null,
+        );
+        seenTypes.add(decoded.type);
+      }
+      unmount();
+    }
+
+    // The rules engine emits these three types; make sure chips covered them.
+    expect([...seenTypes].sort()).toEqual(["fact_table", "funnel", "metric"]);
   });
 });
 
